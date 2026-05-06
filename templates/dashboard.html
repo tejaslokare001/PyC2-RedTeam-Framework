@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PyC2 — Red Team Dashboard</title>
+  <style>
+    *{ margin:0; padding:0; box-sizing:border-box; }
+
+    body{
+      background:#0a0e1a;
+      color:#c9d1d9;
+      font-family:'Courier New', monospace;
+      min-height:100vh;
+    }
+
+    /* ── NAVBAR ── */
+    .navbar{
+      background:#0d1117;
+      border-bottom:2px solid #f85149;
+      padding:14px 28px;
+      display:flex; align-items:center; justify-content:space-between;
+    }
+    .nav-left{ display:flex; align-items:center; gap:14px; }
+    .logo{ font-size:20px; font-weight:bold; color:#f85149; letter-spacing:2px; }
+    .tagline{ font-size:11px; color:#6e7681; }
+    .nav-right{ display:flex; align-items:center; gap:16px; }
+    .status-dot{
+      width:10px; height:10px; border-radius:50%;
+      background:#39d353; box-shadow:0 0 8px #39d353;
+      animation:pulse 2s infinite;
+    }
+    .status-text{ font-size:12px; color:#39d353; }
+    @keyframes pulse{ 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    /* ── LAYOUT ── */
+    .container{ max-width:1200px; margin:0 auto; padding:28px 24px; }
+
+    /* ── STAT CARDS ── */
+    .stats-grid{
+      display:grid;
+      grid-template-columns:repeat(4,1fr);
+      gap:16px; margin-bottom:28px;
+    }
+    .stat-card{
+      background:#0d1117;
+      border:1px solid #21262d;
+      border-radius:10px;
+      padding:20px;
+      text-align:center;
+    }
+    .stat-card .stat-num{
+      font-size:36px; font-weight:bold;
+      margin-bottom:6px;
+    }
+    .stat-card .stat-label{
+      font-size:12px; color:#6e7681;
+      letter-spacing:1px;
+    }
+    .stat-card.red   .stat-num{ color:#f85149; }
+    .stat-card.green .stat-num{ color:#39d353; }
+    .stat-card.blue  .stat-num{ color:#58a6ff; }
+    .stat-card.yellow .stat-num{ color:#e3b341; }
+
+    /* ── SECTION HEADER ── */
+    .section-header{
+      display:flex; align-items:center;
+      justify-content:space-between;
+      margin-bottom:14px;
+    }
+    .section-title{
+      font-size:13px; font-weight:bold;
+      color:#58a6ff; letter-spacing:1px;
+    }
+
+    /* ── SESSIONS TABLE ── */
+    .sessions-card{
+      background:#0d1117;
+      border:1px solid #21262d;
+      border-radius:10px;
+      padding:20px;
+      margin-bottom:24px;
+    }
+    table{
+      width:100%; border-collapse:collapse;
+      font-size:12px;
+    }
+    th{
+      background:#161b22; color:#58a6ff;
+      padding:10px 12px; text-align:left;
+      border-bottom:1px solid #21262d;
+      letter-spacing:1px;
+    }
+    td{
+      padding:10px 12px;
+      border-bottom:1px solid #0d1117;
+      color:#c9d1d9;
+    }
+    tr:hover td{ background:#161b22; }
+    .badge-active{
+      background:#0d2818; color:#39d353;
+      border:1px solid #39d353;
+      padding:2px 8px; border-radius:20px;
+      font-size:10px;
+    }
+    .badge-idle{
+      background:#1a1400; color:#e3b341;
+      border:1px solid #e3b341;
+      padding:2px 8px; border-radius:20px;
+      font-size:10px;
+    }
+
+    /* ── OPERATOR PANEL ── */
+    .operator-grid{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:20px; margin-bottom:24px;
+    }
+    .panel{
+      background:#0d1117;
+      border:1px solid #21262d;
+      border-radius:10px;
+      padding:20px;
+    }
+    .panel h3{
+      font-size:13px; color:#58a6ff;
+      letter-spacing:1px; margin-bottom:14px;
+    }
+
+    select, input[type=text]{
+      width:100%;
+      background:#161b22;
+      border:1px solid #30363d;
+      border-radius:6px;
+      padding:10px 12px;
+      color:#e6edf3;
+      font-family:'Courier New', monospace;
+      font-size:13px;
+      outline:none;
+      margin-bottom:10px;
+    }
+    select:focus, input[type=text]:focus{
+      border-color:#58a6ff;
+    }
+
+    .btn{
+      padding:10px 20px;
+      border:none; border-radius:6px;
+      font-family:'Courier New', monospace;
+      font-size:13px; font-weight:bold;
+      cursor:pointer; letter-spacing:1px;
+      transition:all 0.2s;
+    }
+    .btn-red{
+      background:#f85149; color:#fff;
+      width:100%; margin-bottom:8px;
+    }
+    .btn-red:hover{ background:#ff6b6b; }
+    .btn-blue{
+      background:#1b7fc4; color:#fff;
+      width:100%; margin-bottom:8px;
+    }
+    .btn-blue:hover{ background:#388bce; }
+    .btn-outline{
+      background:transparent; color:#58a6ff;
+      border:1px solid #58a6ff; width:100%;
+    }
+    .btn-outline:hover{ background:#1b2d45; }
+
+    /* ── TERMINAL OUTPUT ── */
+    .terminal{
+      background:#010409;
+      border:1px solid #30363d;
+      border-radius:6px;
+      padding:14px;
+      font-size:12px;
+      height:200px;
+      overflow-y:auto;
+      color:#39d353;
+      white-space:pre-wrap;
+      word-break:break-all;
+    }
+    .terminal .t-prompt{ color:#f85149; }
+    .terminal .t-output{ color:#c9d1d9; }
+    .terminal .t-info  { color:#58a6ff; }
+    .terminal .t-error { color:#f85149; }
+
+    /* ── ACTIVITY LOG ── */
+    .log-card{
+      background:#0d1117;
+      border:1px solid #21262d;
+      border-radius:10px;
+      padding:20px;
+      margin-bottom:24px;
+    }
+    .log-box{
+      background:#010409;
+      border:1px solid #30363d;
+      border-radius:6px;
+      padding:14px;
+      height:180px;
+      overflow-y:auto;
+      font-size:11px;
+      white-space:pre-wrap;
+    }
+    .log-info   { color:#58a6ff; }
+    .log-success{ color:#39d353; }
+    .log-alert  { color:#f85149; }
+    .log-warn   { color:#e3b341; }
+
+    /* ── QUICK COMMANDS ── */
+    .quick-grid{
+      display:grid;
+      grid-template-columns:repeat(3,1fr);
+      gap:8px; margin-bottom:10px;
+    }
+    .quick-btn{
+      background:#161b22;
+      border:1px solid #30363d;
+      color:#c9d1d9;
+      padding:8px;
+      border-radius:6px;
+      font-size:11px;
+      font-family:'Courier New',monospace;
+      cursor:pointer; text-align:center;
+      transition:all 0.2s;
+    }
+    .quick-btn:hover{
+      background:#1b2d45; border-color:#58a6ff;
+      color:#58a6ff;
+    }
+
+    /* ── REPORT PANEL ── */
+    .report-card{
+      background:#0d1117;
+      border:1px solid #21262d;
+      border-radius:10px;
+      padding:20px;
+      margin-bottom:24px;
+    }
+
+    @media(max-width:900px){
+      .stats-grid{ grid-template-columns:repeat(2,1fr); }
+      .operator-grid{ grid-template-columns:1fr; }
+      .quick-grid{ grid-template-columns:repeat(2,1fr); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAVBAR -->
+<div class="navbar">
+  <div class="nav-left">
+    <div>
+      <div class="logo">⚡ PyC2 DASHBOARD</div>
+      <div class="tagline">Red Team Command & Control — Educational Lab Only</div>
+    </div>
+  </div>
+  <div class="nav-right">
+    <div class="status-dot"></div>
+    <div class="status-text" id="serverStatus">CONNECTING...</div>
+    <button class="btn btn-outline" style="width:auto;padding:6px 14px;"
+      onclick="generateReport()">📄 Export Report</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="container">
+
+  <!-- STATS -->
+  <div class="stats-grid">
+    <div class="stat-card red">
+      <div class="stat-num" id="statTotal">0</div>
+      <div class="stat-label">TOTAL SESSIONS</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-num" id="statActive">0</div>
+      <div class="stat-label">ACTIVE AGENTS</div>
+    </div>
+    <div class="stat-card blue">
+      <div class="stat-num" id="statCommands">0</div>
+      <div class="stat-label">COMMANDS SENT</div>
+    </div>
+    <div class="stat-card yellow">
+      <div class="stat-num" id="statResults">0</div>
+      <div class="stat-label">RESULTS RECEIVED</div>
+    </div>
+  </div>
+
+  <!-- SESSIONS TABLE -->
+  <div class="sessions-card">
+    <div class="section-header">
+      <div class="section-title">🖥️ ACTIVE SESSIONS</div>
+      <button class="btn btn-outline"
+        style="width:auto;padding:6px 14px;font-size:11px;"
+        onclick="loadSessions()">↻ Refresh</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>AGENT ID</th>
+          <th>HOSTNAME</th>
+          <th>USER</th>
+          <th>OS</th>
+          <th>IP</th>
+          <th>LAST SEEN</th>
+          <th>STATUS</th>
+          <th>ACTION</th>
+        </tr>
+      </thead>
+      <tbody id="sessionsBody">
+        <tr><td colspan="8" style="text-align:center;color:#6e7681;padding:20px;">
+          No active sessions
+        </td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- OPERATOR PANEL -->
+  <div class="operator-grid">
+
+    <!-- Command Panel -->
+    <div class="panel">
+      <h3>⌨️ COMMAND PANEL</h3>
+      <select id="targetAgent">
+        <option value="">— Select Target Agent —</option>
+      </select>
+
+      <!-- Quick Commands -->
+      <div style="margin-bottom:10px;">
+        <div style="font-size:11px;color:#6e7681;margin-bottom:6px;">
+          QUICK COMMANDS:
+        </div>
+        <div class="quick-grid">
+          <div class="quick-btn" onclick="setCmd('whoami')">whoami</div>
+          <div class="quick-btn" onclick="setCmd('id')">id</div>
+          <div class="quick-btn" onclick="setCmd('uname -a')">uname -a</div>
+          <div class="quick-btn" onclick="setCmd('recon.sysinfo')">recon.sysinfo</div>
+          <div class="quick-btn" onclick="setCmd('recon.network')">recon.network</div>
+          <div class="quick-btn" onclick="setCmd('recon.ports')">recon.ports</div>
+          <div class="quick-btn" onclick="setCmd('recon.processes')">recon.processes</div>
+          <div class="quick-btn" onclick="setCmd('recon.users')">recon.users</div>
+          <div class="quick-btn" onclick="setCmd('recon.sudo')">recon.sudo</div>
+          <div class="quick-btn" onclick="setCmd('file.ls /')">file.ls /</div>
+          <div class="quick-btn" onclick="setCmd('persist.check')">persist.check</div>
+          <div class="quick-btn" onclick="setCmd('persist.remove')">persist.remove</div>
+        </div>
+      </div>
+
+      <input type="text" id="cmdInput"
+        placeholder="Enter command or select above..."
+        onkeypress="if(event.key==='Enter') sendCommand()"/>
+      <button class="btn btn-red" onclick="sendCommand()">
+        ▶ EXECUTE COMMAND
+      </button>
+    </div>
+
+    <!-- Output Terminal -->
+    <div class="panel">
+      <h3>📟 OUTPUT TERMINAL</h3>
+      <div class="terminal" id="terminal">
+        <span class="t-info">[PyC2] Terminal ready. Select an agent and send a command.
+</span>
+      </div>
+      <button class="btn btn-outline" style="margin-top:10px;"
+        onclick="clearTerminal()">🗑 Clear Terminal</button>
+    </div>
+
+  </div>
+
+  <!-- ACTIVITY LOG -->
+  <div class="log-card">
+    <div class="section-header">
+      <div class="section-title">📋 ACTIVITY LOG</div>
+      <button class="btn btn-outline"
+        style="width:auto;padding:6px 14px;font-size:11px;"
+        onclick="loadLogs()">↻ Refresh Logs</button>
+    </div>
+    <div class="log-box" id="logBox">Loading logs...</div>
+  </div>
+
+  <!-- REPORT PANEL -->
+  <div class="report-card">
+    <div class="section-header">
+      <div class="section-title">📄 ENGAGEMENT REPORT</div>
+    </div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;">
+      <div style="flex:1;min-width:200px;">
+        <input type="text" id="reportTarget"
+          placeholder="Target name (e.g. Lab-VM-01)" style="margin-bottom:8px;"/>
+        <input type="text" id="reportOperator"
+          placeholder="Operator name (e.g. Tejas Lokare)" style="margin-bottom:8px;"/>
+        <input type="text" id="reportScope"
+          placeholder="Scope (e.g. 192.168.56.0/24 — lab only)"/>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;min-width:180px;">
+        <button class="btn btn-blue" onclick="generateReport()">
+          📄 Generate PDF Report
+        </button>
+        <button class="btn btn-outline" onclick="loadSessions()">
+          ↻ Refresh All
+        </button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+  let commandCount  = 0;
+  let resultCount   = 0;
+  let currentSessions = [];
+
+  // ── Helpers ──────────────────────────────────────────────────────
+  function setCmd(cmd) {
+    document.getElementById('cmdInput').value = cmd;
+    document.getElementById('cmdInput').focus();
+  }
+
+  function clearTerminal() {
+    document.getElementById('terminal').innerHTML =
+      '<span class="t-info">[PyC2] Terminal cleared.\n</span>';
+  }
+
+  function termPrint(text, cls='t-output') {
+    const t   = document.getElementById('terminal');
+    const div = document.createElement('span');
+    div.className   = cls;
+    div.textContent = text + '\n';
+    t.appendChild(div);
+    t.scrollTop = t.scrollHeight;
+  }
+
+  // ── Load Sessions ─────────────────────────────────────────────────
+  async function loadSessions() {
+    try {
+      const resp     = await fetch('/sessions');
+      const sessions = await resp.json();
+      currentSessions = sessions;
+
+      const tbody  = document.getElementById('sessionsBody');
+      const select = document.getElementById('targetAgent');
+
+      // Update stats
+      document.getElementById('statTotal').textContent  = sessions.length;
+      document.getElementById('statActive').textContent =
+        sessions.filter(s => s.status === 'active').length;
+
+      if (!sessions.length) {
+        tbody.innerHTML = `<tr><td colspan="8"
+          style="text-align:center;color:#6e7681;padding:20px;">
+          No active sessions — waiting for agents...
+        </td></tr>`;
+        select.innerHTML = '<option value="">— No agents —</option>';
+        document.getElementById('serverStatus').textContent = 'LIVE';
+        return;
+      }
+
+      // Build table rows
+      tbody.innerHTML = sessions.map(s => `
+        <tr>
+          <td style="color:#f85149;font-weight:bold;">${s.agent_id}</td>
+          <td style="color:#58a6ff;">${s.hostname}</td>
+          <td>${s.username}</td>
+          <td style="color:#8b949e;">${s.os}</td>
+          <td>${s.ip}</td>
+          <td style="color:#6e7681;">${s.last_seen}</td>
+          <td><span class="badge-active">ACTIVE</span></td>
+          <td>
+            <button onclick="selectAgent('${s.agent_id}')"
+              style="background:#1b2d45;border:1px solid #58a6ff;
+              color:#58a6ff;padding:4px 10px;border-radius:4px;
+              cursor:pointer;font-size:11px;font-family:monospace;">
+              INTERACT
+            </button>
+          </td>
+        </tr>`).join('');
+
+      // Update dropdown
+      select.innerHTML = '<option value="">— Select Target Agent —</option>' +
+        sessions.map(s =>
+          `<option value="${s.agent_id}">${s.agent_id} | ${s.hostname} | ${s.username}</option>`
+        ).join('');
+
+      document.getElementById('serverStatus').textContent = 'LIVE';
+    } catch(e) {
+      document.getElementById('serverStatus').textContent = 'OFFLINE';
+    }
+  }
+
+  function selectAgent(agentId) {
+    document.getElementById('targetAgent').value = agentId;
+    document.getElementById('cmdInput').focus();
+    termPrint(`[+] Selected agent: ${agentId}`, 't-info');
+  }
+
+  // ── Send Command ──────────────────────────────────────────────────
+  async function sendCommand() {
+    const agentId = document.getElementById('targetAgent').value;
+    const command = document.getElementById('cmdInput').value.trim();
+
+    if (!agentId) {
+      termPrint('[-] Select a target agent first', 't-error');
+      return;
+    }
+    if (!command) {
+      termPrint('[-] Enter a command', 't-error');
+      return;
+    }
+
+    termPrint(`\nPyC2(${agentId.slice(0,8)}) > ${command}`, 't-prompt');
+    termPrint('[*] Waiting for result...', 't-info');
+    document.getElementById('cmdInput').value = '';
+    commandCount++;
+    document.getElementById('statCommands').textContent = commandCount;
+
+    try {
+      const resp = await fetch('/send_command', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({agent_id: agentId, command})
+      });
+      const data  = await resp.json();
+      const cmdId = data.cmd_id;
+
+      if (!cmdId) {
+        termPrint('[-] Failed to queue command', 't-error');
+        return;
+      }
+
+      // Poll for result (30 attempts × 1s)
+      for (let i = 0; i < 30; i++) {
+        await new Promise(r => setTimeout(r, 1000));
+        const res = await fetch(`/get_result/${cmdId}`);
+        const result = await res.json();
+
+        if (result.status !== 'pending') {
+          termPrint(result.output || '(no output)', 't-output');
+          resultCount++;
+          document.getElementById('statResults').textContent = resultCount;
+          break;
+        }
+        if (i === 29) termPrint('[-] Timeout waiting for result', 't-error');
+      }
+    } catch(e) {
+      termPrint(`[-] Error: ${e}`, 't-error');
+    }
+  }
+
+  // ── Load Logs ─────────────────────────────────────────────────────
+  async function loadLogs() {
+    try {
+      const resp = await fetch('/logs');
+      const data = await resp.json();
+      const box  = document.getElementById('logBox');
+      const raw  = data.logs || 'No logs yet.';
+
+      box.innerHTML = raw.split('\n').map(line => {
+        if (line.includes('[ALERT]'))
+          return `<span class="log-alert">${line}</span>`;
+        if (line.includes('[SUCCESS]'))
+          return `<span class="log-success">${line}</span>`;
+        if (line.includes('[WARN]'))
+          return `<span class="log-warn">${line}</span>`;
+        if (line.includes('[INFO]'))
+          return `<span class="log-info">${line}</span>`;
+        return `<span>${line}</span>`;
+      }).join('\n');
+
+      box.scrollTop = box.scrollHeight;
+    } catch(e) {
+      document.getElementById('logBox').textContent = 'Error loading logs.';
+    }
+  }
+
+  // ── Generate PDF Report ───────────────────────────────────────────
+  async function generateReport() {
+    const target   = document.getElementById('reportTarget').value
+                     || 'Lab Target';
+    const operator = document.getElementById('reportOperator').value
+                     || 'Tejas Lokare';
+    const scope    = document.getElementById('reportScope').value
+                     || 'Isolated Lab Environment';
+
+    termPrint('\n[*] Generating engagement report...', 't-info');
+
+    try {
+      const resp = await fetch('/generate_report', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({
+          target, operator, scope,
+          sessions: currentSessions
+        })
+      });
+      const blob = await resp.blob();
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href     = url;
+      a.download = `PyC2_Engagement_Report_${Date.now()}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+      termPrint('[+] Report downloaded successfully ✅', 't-info');
+    } catch(e) {
+      termPrint(`[-] Report error: ${e}`, 't-error');
+    }
+  }
+
+  // ── Auto-refresh every 8 seconds ─────────────────────────────────
+  loadSessions();
+  loadLogs();
+  setInterval(loadSessions, 8000);
+  setInterval(loadLogs,     10000);
+</script>
+</body>
+</html>

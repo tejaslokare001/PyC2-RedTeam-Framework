@@ -1,0 +1,6 @@
+flask
+requests
+cryptography
+colorama
+reportlab
+python-dotenv
